@@ -18,6 +18,8 @@
   button:disabled{opacity:.6}
   .lien{background:none;color:#d4af37;text-decoration:underline}
   #message{margin:14px 0;text-align:center;min-height:1.2em}
+  #photo{text-align:center}
+  #apercu{width:150px;height:150px;object-fit:cover;border-radius:50%;margin-top:10px}
   [hidden]{display:none}
 </style>
 </head>
@@ -48,6 +50,16 @@
   </form>
 
   <p id="message" role="status"></p>
+
+  <form id="photo" hidden>
+    <h2>Ta photo</h2>
+    <img id="apercu" alt="Ta photo" hidden>
+    <div id="choix">
+      <label>Prends ou choisis une photo de ton visage
+        <input name="image" type="file" accept="image/*" required></label>
+      <button type="submit">Envoyer ma photo</button>
+    </div>
+  </form>
   <button type="button" class="lien" id="basculer">J'ai déjà un compte</button>
 </main>
 
@@ -106,6 +118,30 @@ async function accueillir(user) {
   const p = await assurerProfil(user);
   inscription.hidden = connexion.hidden = $("basculer").hidden = true;
   dire("Bienvenue " + p.prenom + " ! Ton compte est enregistré (statut : " + p.statut.replace("_", " ") + ").");
+  membre = user.id;
+  $("photo").hidden = false;
+  const { data } = await base.storage.from("photos").download(membre + "/photo");
+  if (data) montrer(data);
+}
+
+let membre = null;
+
+function montrer(fichier) {
+  $("apercu").src = URL.createObjectURL(fichier);
+  $("apercu").hidden = false;
+  $("choix").hidden = true;
+}
+
+// Réduit la photo pour économiser les données mobiles
+async function reduire(fichier) {
+  const image = await createImageBitmap(fichier);
+  const echelle = Math.min(1, 800 / Math.max(image.width, image.height));
+  const toile = document.createElement("canvas");
+  toile.width = Math.round(image.width * echelle);
+  toile.height = Math.round(image.height * echelle);
+  toile.getContext("2d").drawImage(image, 0, 0, toile.width, toile.height);
+  return new Promise((ok, non) => toile.toBlob(
+    b => b ? ok(b) : non(new Error("photo illisible")), "image/jpeg", 0.8));
 }
 
 async function envoyer(formulaire, action) {
@@ -142,6 +178,20 @@ envoyer(connexion, async (f) => {
   });
   if (error) throw error;
   await accueillir(data.user);
+});
+
+envoyer($("photo"), async (f) => {
+  const petite = await reduire(f.get("image"));
+  const { error } = await base.storage.from("photos")
+    .upload(membre + "/photo", petite, { contentType: "image/jpeg" });
+  if (error) throw error;
+  montrer(petite);
+  dire("Photo enregistrée.");
+});
+
+// Reste connecté quand on recharge la page
+if (base) base.auth.getSession().then(({ data }) => {
+  if (data.session) accueillir(data.session.user).catch(e => dire("Erreur : " + e.message));
 });
 </script>
 </body>
