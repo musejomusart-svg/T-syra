@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THESYRA - Admin</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#0b1a3a;color:#fff}
+  main{max-width:520px;margin:auto;padding:20px 14px}
+  h1{color:#d4af37;text-align:center;margin:0 0 16px}
+  form,.carte{background:#fff;color:#0b1a3a;border-radius:14px;padding:16px;margin-bottom:14px}
+  input{width:100%;margin-top:4px;margin-bottom:10px;padding:12px;font-size:16px;border:1px solid #c5cad6;border-radius:8px}
+  button{width:100%;margin-top:8px;padding:13px;font-size:15px;font-weight:700;border:0;border-radius:8px;background:#d4af37;color:#0b1a3a}
+  button.rouge{background:#b3261e;color:#fff}
+  .photos{display:flex;gap:10px}
+  figure{margin:8px 0;flex:1;text-align:center;font-size:.85rem}
+  img{width:100%;aspect-ratio:1;object-fit:contain;background:#eee;border-radius:8px}
+  pre{white-space:pre-wrap;font:inherit;font-size:.85rem}
+  #message{text-align:center}
+  [hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>THESYRA Admin</h1>
+  <form id="connexion">
+    <label>Gmail <input name="email" type="email" required></label>
+    <label>Mot de passe <input name="motdepasse" type="password" required></label>
+    <button type="submit">Me connecter</button>
+  </form>
+  <p id="message" role="status"></p>
+  <section id="liste"></section>
+  <button type="button" id="sortir" hidden>Me déconnecter</button>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const base = window.supabase.createClient(
+  "https://vssbbheuujqogfrjivzb.supabase.co",
+  "sb_publishable_f8H14RWuN-iTnClEDt6VIw_m8bKHsoJ");
+
+const $ = (id) => document.getElementById(id);
+const dire = (texte) => { $("message").textContent = texte; };
+
+// Les données des membres sont toujours ajoutées comme du texte, jamais comme du HTML
+function ajouter(parent, balise, texte) {
+  const el = document.createElement(balise);
+  if (texte !== undefined) el.textContent = texte;
+  parent.appendChild(el);
+  return el;
+}
+
+async function photo(parent, chemin, legende) {
+  const cadre = ajouter(parent, "figure");
+  const image = ajouter(cadre, "img");
+  const titre = ajouter(cadre, "figcaption", legende);
+  const { data } = await base.storage.from("photos").download(chemin);
+  if (data) image.src = URL.createObjectURL(data);
+  else titre.textContent = legende + " (absente)";
+}
+
+async function changer(id, valeurs) {
+  const { data, error } = await base.from("profiles").update(valeurs).eq("id", id).select("id");
+  if (error || !data.length) return dire("Erreur : " + (error ? error.message : "rien n'a changé"));
+  await charger();
+  dire("Modification enregistrée.");
+}
+
+function bouton(parent, texte, question, action, classe) {
+  const b = ajouter(parent, "button", texte);
+  b.type = "button";
+  if (classe) b.className = classe;
+  b.onclick = () => { if (confirm(question)) action(); };
+}
+
+async function charger() {
+  const { data: admin, error: refus } = await base.rpc("est_admin");
+  if (refus) return dire("Erreur : " + refus.message);
+  $("sortir").hidden = false;
+  $("connexion").hidden = true;
+  if (!admin) return dire("Accès refusé : ce compte n'est pas admin.");
+
+  const membres = await base.from("profiles").select("*").order("cree_le", { ascending: false });
+  const lettres = await base.from("engagements").select("*");
+  if (membres.error || lettres.error) return dire("Erreur : " + (membres.error || lettres.error).message);
+
+  $("liste").textContent = "";
+  dire(membres.data.length + " inscrit(s)");
+  for (const m of membres.data) {
+    const carte = ajouter($("liste"), "div");
+    carte.className = "carte";
+    const e = lettres.data.find(x => x.id === m.id);
+    const nom = m.prenom + " " + m.nom;
+    ajouter(carte, "h2", nom);
+    ajouter(carte, "pre",
+      "Statut : " + m.statut.replace("_", " ") + (m.compte_premium ? " · Premium" : "") +
+      "\nMontant : " + m.montant_journalier_cdf + " CDF par jour" +
+      "\nTéléphone : " + m.telephone + "\nGmail : " + m.email + "\nPays : " + m.pays);
+    const rangee = ajouter(carte, "div");
+    rangee.className = "photos";
+    photo(rangee, m.id + "/photo", "Cotisant");
+    photo(rangee, m.id + "/autorisee", "Personne autorisée");
+    if (e) {
+      if (e.montant_cdf !== m.montant_journalier_cdf)
+        ajouter(carte, "p", "⚠️ Le montant de la lettre est différent du profil.");
+      const detail = ajouter(carte, "details");
+      ajouter(detail, "summary", "Lire l'engagement");
+      ajouter(detail, "pre", e.texte + "\n\nSignature du cotisant : " + e.signature_cotisant +
+        "\nSignature de la personne autorisée : " + e.signature_autorisee +
+        "\nTémoin : " + (e.temoin_nom || "aucun"));
+    } else {
+      ajouter(carte, "p", "Engagement pas encore signé.");
+    }
+    if (m.statut !== "actif" && e)
+      bouton(carte, "Valider le compte", "Valider " + nom + " ?", () => changer(m.id, { statut: "actif" }));
+    if (m.statut !== "suspendu")
+      bouton(carte, "Suspendre", "Suspendre " + nom + " ?", () => changer(m.id, { statut: "suspendu" }), "rouge");
+    bouton(carte, m.compte_premium ? "Retirer le Premium" : "Activer le Premium",
+      "Changer le Premium de " + nom + " ?", () => changer(m.id, { compte_premium: !m.compte_premium }));
+  }
+}
+
+$("connexion").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  dire("Patiente...");
+  const { error } = await base.auth.signInWithPassword({
+    email: f.get("email").trim(), password: f.get("motdepasse")
+  });
+  if (error) return dire("Erreur : " + error.message);
+  await charger();
+};
+
+$("sortir").onclick = async () => { await base.auth.signOut(); location.reload(); };
+
+base.auth.getSession().then(({ data }) => { if (data.session) charger(); });
+</script>
+</body>
+</html>
