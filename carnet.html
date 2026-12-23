@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THESYRA - Carnet</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#0b1a3a;color:#fff}
+  main{max-width:520px;margin:auto;padding:20px 14px}
+  h1{color:#d4af37;text-align:center;margin:0 0 12px}
+  a{color:#d4af37}
+  .carte{background:#fff;color:#0b1a3a;border-radius:14px;padding:16px;margin-bottom:14px}
+  input,select{width:100%;margin:4px 0 10px;padding:12px;font-size:16px;border:1px solid #c5cad6;border-radius:8px}
+  button{width:100%;margin-top:8px;padding:13px;font-size:15px;font-weight:700;border:0;border-radius:8px;background:#d4af37;color:#0b1a3a}
+  button.rouge{background:#b3261e;color:#fff}
+  .grille{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:10px 0}
+  .case{aspect-ratio:1;border:1px solid #c5cad6;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+  .pleine{background:#1e7d46;color:#fff;border-color:#1e7d46}
+  .auteur{border:2px solid #d4af37}
+  #message{text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <h1>THESYRA</h1>
+  <p><a href="index.html">← Retour</a></p>
+  <p id="message" role="status">Patiente...</p>
+  <div id="contenu"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const base = window.supabase.createClient(
+  "https://vssbbheuujqogfrjivzb.supabase.co",
+  "sb_publishable_f8H14RWuN-iTnClEDt6VIw_m8bKHsoJ");
+const SERVICES = ["M-Pesa","Airtel Money","Orange Money","Afrimoney"];
+
+const $ = (id) => document.getElementById(id);
+const dire = (texte) => { $("message").textContent = texte; };
+
+function ajouter(parent, balise, texte, classe) {
+  const el = document.createElement(balise);
+  if (texte !== undefined) el.textContent = texte;
+  if (classe) el.className = classe;
+  parent.appendChild(el);
+  return el;
+}
+
+function verifier(reponse) {
+  if (reponse.error) throw reponse.error;
+  return reponse.data;
+}
+
+async function faire(bouton, action, succes) {
+  bouton.disabled = true;
+  try { verifier(await action()); await charger(); dire(succes); }
+  catch (e) { dire("Erreur : " + (e.code === "23505" ? "référence déjà utilisée, ou un versement est déjà en attente" : e.message)); }
+  bouton.disabled = false;
+}
+
+async function charger() {
+  const { data } = await base.auth.getSession();
+  if (!data.session) return dire("Connecte-toi d'abord sur la page d'accueil.");
+  const moi = data.session.user.id;
+  const admin = verifier(await base.rpc("est_admin"));
+  const numeros = verifier(await base.from("numeros").select("*"));
+  const p = verifier(await base.from("profiles").select("*").eq("id", moi).single());
+  const miens = verifier(await base.from("versements").select("*").eq("membre", moi).order("cree_le"));
+  const zone = $("contenu");
+  zone.textContent = "";
+  dire("");
+  if (admin) await caisse(zone, numeros);
+  carnet(zone, p, miens, numeros);
+}
+
+function carnet(zone, p, versements, numeros) {
+  const carte = ajouter(zone, "div", undefined, "carte");
+  ajouter(carte, "h2", "Mon carnet");
+  const jours = p.compte_premium ? 16 : 31;
+  const montant = p.montant_journalier_cdf;
+  const payes = versements.filter(v => v.statut === "approuve").length;
+  ajouter(carte, "p", montant + " CDF par jour · " + payes + " case(s) sur " + jours);
+  const grille = ajouter(carte, "div", undefined, "grille");
+  for (let i = 1; i <= jours; i++)
+    ajouter(grille, "div", i <= payes ? "✓" : String(i),
+      "case" + (i <= payes ? " pleine" : "") + (i === jours ? " auteur" : ""));
+  ajouter(carte, "p", "Total versé : " + payes * montant + " CDF");
+  ajouter(carte, "p", "À te rendre au retrait : " + Math.min(payes, jours - 1) * montant +
+    " CDF (la case " + jours + " revient à l'auteur)");
+
+  const attente = versements.find(v => v.statut === "en_attente");
+  const dernier = versements[versements.length - 1];
+  if (dernier && dernier.statut === "rejete")
+    ajouter(carte, "p", "❌ Ton dernier versement (" + dernier.reference + ") a été rejeté.");
+  if (p.statut !== "actif") return ajouter(carte, "p", "Ton compte doit être validé par l'admin avant de verser.");
+  if (attente) return ajouter(carte, "p", "⏳ Référence " + attente.reference + " en cours de vérification.");
+  if (payes >= jours) return ajouter(carte, "p", "🎉 Carnet complet.");
+  if (!numeros.length) return ajouter(carte, "p", "Les numéros de paiement ne sont pas encore disponibles.");
+
+  ajouter(carte, "h3", "Faire un versement");
+  for (const n of numeros) ajouter(carte, "p", n.service + " : " + n.numero);
+  const f = ajouter(carte, "form");
+  ajouter(f, "p", "Envoie " + montant + " CDF, puis note la référence reçue par SMS.");
+  const service = ajouter(f, "select");
+  for (const n of numeros) service.add(new Option(n.service, n.service));
+  const ref = ajouter(f, "input");
+  ref.placeholder = "Référence de la transaction";
+  ref.required = true; ref.minLength = 4; ref.maxLength = 60;
+  const b = ajouter(f, "button", "J'ai payé");
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    faire(b, () => base.rpc("declarer_versement", { p_service: service.value, p_reference: ref.value }),
+      "Envoyé. L'admin va vérifier.");
+  };
+}
+
+async function caisse(zone, numeros) {
+  const liste = verifier(await base.from("versements")
+    .select("*, profiles(nom,prenom,telephone)").eq("statut", "en_attente").order("cree_le"));
+  const carte = ajouter(zone, "div", undefined, "carte");
+  ajouter(carte, "h2", "Caisse (" + liste.length + " à vérifier)");
+  for (const v of liste) {
+    const qui = v.profiles.prenom + " " + v.profiles.nom;
+    ajouter(carte, "p", qui + " (" + v.profiles.telephone + ") : " + v.montant + " CDF, " +
+      v.service + ", réf. " + v.reference);
+    for (const [texte, ok, classe] of [["Approuver", true], ["Rejeter", false, "rouge"]]) {
+      const b = ajouter(carte, "button", texte, classe);
+      b.onclick = () => {
+        if (confirm(texte + " le versement de " + qui + " ? Vérifie d'abord ton SMS mobile money."))
+          faire(b, () => base.rpc("traiter_versement", { p_id: v.id, p_approuve: ok }), "Fait.");
+      };
+    }
+  }
+
+  const reglage = ajouter(carte, "details");
+  ajouter(reglage, "summary", "Mes numéros de paiement");
+  const f = ajouter(reglage, "form");
+  const service = ajouter(f, "select");
+  for (const s of SERVICES) service.add(new Option(s, s));
+  const numero = ajouter(f, "input");
+  numero.type = "tel"; numero.required = true; numero.placeholder = "+243 ...";
+  const montrer = () => { numero.value = (numeros.find(n => n.service === service.value) || {}).numero || ""; };
+  service.onchange = montrer; montrer();
+  const b = ajouter(f, "button", "Enregistrer le numéro");
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    faire(b, () => base.from("numeros").upsert({ service: service.value, numero: numero.value.trim() }), "Numéro enregistré.");
+  };
+}
+
+charger().catch(e => dire("Erreur : " + e.message));
+</script>
+</body>
+</html>
