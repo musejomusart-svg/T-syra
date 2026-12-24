@@ -40,12 +40,32 @@
   .accord{display:flex;gap:10px;align-items:flex-start}
   .accord input{width:22px;height:22px;flex:none}
 
-  #accueil{min-height:calc(100vh - 110px);display:flex;flex-direction:column;justify-content:center;text-align:center}
-  #accueil img{width:130px;margin:0 auto}
-  #accueil h1{font:800 3rem Georgia,serif;color:var(--or)}
-  #accueil .slogan{font-size:1.15rem;margin:6px 0 40px}
+  #accueil{min-height:calc(100vh - 110px);display:flex;flex-direction:column;justify-content:center;text-align:center;overflow:hidden}
+  .scene{perspective:700px;position:relative;width:190px;height:190px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center}
+  .scene::before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid transparent;border-top-color:var(--or);border-bottom-color:var(--or);animation:anneau 4s linear infinite}
+  .scene img{width:125px;animation:tourne 4s linear infinite;filter:drop-shadow(0 0 16px #f6c44588)}
+  @keyframes tourne{to{transform:rotateY(360deg)}}
+  @keyframes anneau{to{transform:rotate(360deg)}}
+  @keyframes monte{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+  @keyframes brille{to{background-position:-200% 0}}
+  .anime{animation:monte .7s ease both}
+  #accueil h1{font:800 3rem Georgia,serif;background:linear-gradient(100deg,#d99c1b 30%,#fff3c4 50%,#d99c1b 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:monte .7s .5s ease both,brille 3s linear infinite}
+  #accueil .slogan{font-size:1.15rem;margin:6px 0 30px}
+  .entrer{font-size:1.15rem;box-shadow:0 0 0 0 #f6c44599;animation:monte .7s 1.6s ease both,bat 1.8s 2.3s infinite}
+  @keyframes bat{70%{box-shadow:0 0 0 14px #f6c44500}100%{box-shadow:0 0 0 0 #f6c44500}}
   .globe{height:90px;margin:30px -16px 0;border-top:3px solid var(--or);border-radius:50% 50% 0 0/100% 100% 0 0;background:radial-gradient(90% 140% at 50% 100%,#1d55c9,transparent 70%)}
+  #ecran>*:not(#accueil){animation:monte .25s ease both}
 
+  .etape{text-align:center;color:var(--doux);font-size:.85rem;margin-bottom:10px}
+  .histoires{display:flex;gap:10px;overflow:auto;margin-bottom:12px}
+  .histoire{width:66px;height:92px;flex:none;border-radius:14px;border:1px dashed var(--bord);display:flex;align-items:center;justify-content:center;font-size:.68rem;color:var(--doux)}
+  .soleil{font-size:4rem;display:inline-block;animation:anneau 3s linear infinite}
+  table{width:100%;border-collapse:collapse;font-size:.82rem}
+  th,td{border:1px solid var(--bord);padding:7px 4px;text-align:center}
+  th{color:var(--or)}
+  .banque{background:linear-gradient(135deg,#1d3f9c,#0d2258);border:1px solid var(--or);border-radius:18px;padding:18px;margin-bottom:14px}
+  .banque b{display:block;font-size:1.8rem;color:var(--or);text-align:right}
+  .couverture{height:110px;border-radius:16px;background:linear-gradient(135deg,#1d55c9,#d99c1b);margin-bottom:-52px}
   .avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#8fb0ee;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#16316e;flex:none}
   .avatar.grand{width:104px;height:104px;margin:0 auto}
   .avatar svg{width:55%;height:55%}
@@ -150,7 +170,7 @@ function h(balise, attributs, ...enfants) {
   return el;
 }
 const TRACES = {
-  retour: "M15 18l-6-6 6-6", bas: "M12 4v12M6 11l6 6 6-6M5 21h14", haut: "M12 20V5M6 11l6-6 6 6",
+  menu: "M4 6h16M4 12h16M4 18h16", retour: "M15 18l-6-6 6-6", bas: "M12 4v12M6 11l6 6 6-6M5 21h14", haut: "M12 20V5M6 11l6-6 6 6",
   horloge: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2", maison: "M3 11l9-8 9 8M5 10v10h14V10",
   carnet: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h4", portefeuille: "M3 7h16a2 2 0 012 2v10H3zM3 7l13-3v3M16 14h2",
   profil: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6", roue: "M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
@@ -278,16 +298,24 @@ window.onpopstate = (e) => {
   vue = (e.state && e.state.vue) || (D ? "tableau" : "accueil");
   dessiner();
 };
+const PAGES_ADMIN = ["admin","caisse","retraits","membres","numeros"];
 function dessiner() {
   const publiques = ["accueil", "inscription", "connexion"];
-  if (D && publiques.includes(vue)) vue = "tableau";
+  if (D && (vue === "inscription" || vue === "connexion")) vue = "tableau";
   if (!D && !publiques.includes(vue)) vue = "accueil";
-  if (vue === "admin" && !D.admin) vue = "parametres";
+  if (PAGES_ADMIN.includes(vue) && !D.admin) vue = "parametres";
   $("ecran").replaceChildren(...[ECRANS[vue]()].flat(Infinity).filter(Boolean));
   const menu = $("menu");
-  menu.hidden = !D;
-  if (D) menu.replaceChildren(...[["tableau","maison","Accueil"],["carnet","carnet","Carnet"],["depot","portefeuille","Portefeuille"],["profil","profil","Profil"]]
+  menu.hidden = !D || ["accueil","photo","engagement","reglement"].includes(vue);
+  if (D) menu.replaceChildren(...[["tableau","maison","Accueil"],["carnet","carnet","Carnet"],["portefeuille","portefeuille","Portefeuille"],["profil","profil","Profil"]]
     .map(([v, i, t]) => h("button", { type: "button", class: v === vue ? "choisi" : "", onclick: () => aller(v) }, ico(i), t)));
+}
+
+// Parcours d'arrivée : photo, puis engagement, puis règlement, puis page d'accueil
+const cle = () => "thesyra_reglement_" + D.id;
+function reglementLu() { try { return localStorage.getItem(cle()) === "oui"; } catch { return false; } }
+function prochaineEtape() {
+  return !D.photo ? "photo" : !D.engagement ? "engagement" : !reglementLu() ? "reglement" : "tableau";
 }
 
 /* ---------- lettre d'engagement ---------- */
@@ -335,17 +363,19 @@ function dossier() {
   return h("div", { class: "carte alerte" },
     h("h3", {}, D.p.statut === "suspendu" ? "Compte suspendu" : "Complète ton dossier"),
     etapes.map(([ok, t]) => h("div", { class: "coche" + (ok ? " ok" : "") }, h("i", {}, ok ? "✓" : ""), t)),
-    (!D.photo || !D.engagement) && btn("Continuer mon dossier", () => aller("dossier")));
+    (!D.photo || !D.engagement) && btn("Continuer mon dossier", () => aller(prochaineEtape())));
 }
 
 /* ---------- écrans ---------- */
 const ECRANS = {
   accueil: () => h("div", { id: "accueil" },
-    h("img", { src: LOGO, alt: "" }),
+    h("div", { class: "scene anime" }, h("img", { src: LOGO, alt: "Logo Thesyra" })),
+    h("p", { class: "anime", style: "animation-delay:.3s;margin:8px 0 0;font-size:1.1rem" }, D ? "Bon retour, " + D.p.prenom + ", sur" : "Bienvenue sur"),
     h("h1", {}, "Thesyra"),
-    h("p", { class: "slogan" }, "Épargner aujourd'hui,", h("br"), "bâtir demain"),
-    btn("Commencer", () => aller("inscription")),
-    btn("Se connecter", () => aller("connexion"), "contour"),
+    h("p", { class: "slogan anime", style: "animation-delay:1s" }, "Épargner aujourd'hui,", h("br"), "bâtir demain"),
+    D ? btn("Entrer", () => aller(prochaineEtape()), "entrer")
+      : [btn("Commencer", () => aller("inscription"), "entrer"),
+         h("div", { class: "anime", style: "animation-delay:1.9s" }, btn("Se connecter", () => aller("connexion"), "contour"))],
     h("div", { class: "globe" })),
 
   inscription: () => {
@@ -392,8 +422,12 @@ const ECRANS = {
     const d = droits();
     const cible = d.premium ? 16 : JOURS;
     return [
-      h("div", { class: "bonjour" }, avatar(), h("div", {}, "Bonjour,", h("br"), D.p.prenom + " " + D.p.nom),
-        h("button", { class: "rond", type: "button", "aria-label": "Paramètres", onclick: () => aller("parametres") }, ico("roue"))),
+      h("div", { class: "bonjour" },
+        h("button", { class: "rond", type: "button", "aria-label": "Menu", onclick: () => aller("menu") }, ico("menu")),
+        avatar(), h("div", {}, "Bonjour,", h("br"), D.p.prenom + " " + D.p.nom),
+        h("button", { class: "rond", type: "button", "aria-label": "Notifications", onclick: () => aller("notifications") }, ico("cloche"))),
+      h("div", { class: "histoires", onclick: () => aller("actualites") },
+        Array.from({ length: 5 }, () => h("div", { class: "histoire" }, "Bientôt"))),
       h("div", { class: "solde" }, h("div", {}, "Solde de mon carnet", h("b", {}, argent(D.payes * D.p.montant_journalier_cdf))), ico("portefeuille")),
       h("div", { class: "actions" },
         [["Déposer","bas","depot"],["Transférer","monde",null],["Retirer","haut","retrait"],["Historique","horloge","historique"]]
@@ -405,6 +439,8 @@ const ECRANS = {
         h("div", { class: "barre" }, h("i", { style: "width:" + Math.min(100, D.payes / JOURS * 100) + "%" })),
         h("p", { class: "doux" }, d.complet ? "Retrait possible maintenant." :
           "Prochain retrait possible : " + cible + " cases" + (d.premium ? " (Compte Premium)" : ""))),
+      ligne("carnet", "Tableau de bord", "Mes cotisations jour par jour", () => aller("releve")),
+      ligne("photo", "Actualités", "Images et vidéos publiées", () => aller("actualites")),
       !d.premium && ligne("couronne", "Compte Premium", "Retrait possible dès la 16e case", () => aller("premium"), { puce: "or" }),
       D.admin && ligne("cadenas", "Espace admin", "Valider les membres, Caisse, retraits", () => aller("admin"))
     ];
@@ -427,7 +463,14 @@ const ECRANS = {
       btn("Retirer mon argent", () => aller("retrait"), "contour")];
   },
 
-  depot: () => {
+  depot: () => [entete("Déposer de l'argent"),
+    h("p", {}, "Choisis un mode de paiement"),
+    ligne("tel", "Mobile Money", SERVICES.join(", "), () => aller("versement"), { classe: "choisi", puce: "or" }),
+    ligne("carte", "Carte Bancaire", "Visa, Mastercard"),
+    ligne("banque", "Virement Bancaire", "Banque locale"),
+    ligne("monde", "Autres moyens", "PayPal, Crypto...")],
+
+  versement: () => {
     const montant = D.p.montant_journalier_cdf;
     const dernier = D.actuels[D.actuels.length - 1];
     const attente = versementEnAttente();
@@ -443,9 +486,10 @@ const ECRANS = {
       const choisi = D.numeros.find(n => n.service === service);
       formPaiement = formulaire(async (f) => {
         verifier(await base.rpc("declarer_versement", { p_service: service, p_reference: f.get("ref") }));
-        await rafraichir();
+        await charger();
+        aller("traitement");
       }, "Envoyé. L'admin va vérifier.",
-        D.numeros.length > 1 && h("label", {}, "Service", h("select", { onchange: (e) => { service = e.target.value; dessiner(); } },
+        D.numeros.length > 1 && h("label", {}, "Opérateur", h("select", { onchange: (e) => { service = e.target.value; dessiner(); } },
           D.numeros.map(n => h("option", { selected: n.service === service }, n.service)))),
         carte(h("p", {}, "1. Envoie ", h("b", { class: "or" }, argent(montant)), " par " + choisi.service + " au :"),
           h("h2", { class: "centre or" }, choisi.numero),
@@ -453,15 +497,29 @@ const ECRANS = {
         champ("Référence de la transaction", { name: "ref", required: true, minlength: 4, maxlength: 60 }),
         envoyerBtn("J'ai payé"));
     }
-    return [entete("Déposer de l'argent"),
-      h("p", {}, "Mode de paiement"),
-      ligne("tel", "Mobile Money", SERVICES.join(", "), () => {}, { classe: "choisi", puce: "or" }),
-      ligne("carte", "Carte Bancaire", "Visa, Mastercard"),
-      ligne("banque", "Virement Bancaire", "Banque locale"),
-      ligne("monde", "Autres moyens", "PayPal, Crypto..."),
+    return [entete("Dépôt vers mon carnet"),
       dernier && dernier.statut === "rejete" && carte(h("p", {}, "❌ Ton dernier versement (" + dernier.reference + ") a été rejeté.")),
       bloque ? carte(h("p", {}, bloque)) : formPaiement];
   },
+
+  traitement: () => {
+    const attente = versementEnAttente();
+    return [entete("Traitement"),
+      h("div", { class: "centre" }, h("p", {}, attente ? h("span", { class: "soleil" }, "☀️") : h("span", { style: "font-size:4rem" }, "✅")),
+        h("h3", {}, attente ? "En cours de traitement" : "Aucun versement en attente"),
+        h("p", { class: "doux" }, attente ? "Référence " + attente.reference + " : l'admin vérifie ton paiement." : "Regarde ton carnet ou tes notifications.")),
+      attente && btn("Actualiser", (e) => faire(e.target, rafraichir)),
+      btn("Voir mon carnet", () => aller("carnet"), "contour")];
+  },
+
+  portefeuille: () => [entete("Portefeuille"),
+    h("div", { class: "banque" }, "THESYRA", h("b", {}, argent(D.payes * D.p.montant_journalier_cdf)), D.p.prenom + " " + D.p.nom),
+    h("h3", {}, "1. Dépôt"), h("p"),
+    ligne("portefeuille", "Vers mon compte", null),
+    ligne("bas", "Vers mon carnet", "Verser ma cotisation", () => aller("depot")),
+    h("h3", {}, "2. Retrait"), h("p"),
+    ligne("haut", "Retirer mon argent", "Conditions et demande", () => aller("retrait")),
+    ligne("horloge", "Historique", "Toutes mes opérations", () => aller("historique"))],
 
   premium: () => [entete("Compte Premium"),
     h("div", { class: "centre" }, h("div", { class: "or" }, ico("couronne")),
@@ -474,23 +532,10 @@ const ECRANS = {
 
   retrait: () => {
     const d = droits(), enCours = retraitEnCours(), montant = D.p.montant_journalier_cdf;
-    const resume = "Tu recevras " + argent(d.montant) + ". L'auteur garde " + d.gardees + " case(s).";
-    let action;
-    if (enCours) action = carte(h("p", {}, "⏳ Retrait de " + argent(enCours.montant) + " demandé. L'admin va le traiter."));
-    else if (D.p.statut !== "actif") action = carte(h("p", {}, "Ton compte doit être validé par l'admin."));
-    else if (versementEnAttente()) action = carte(h("p", {}, "Attends la vérification de ton dernier versement."));
-    else if (d.montant <= 0) action = carte(h("p", {}, "Il faut au moins " + (d.gardees + 1) + " cases payées."));
-    else {
-      const choix = h("select", {}, h("option", { value: "cotisant" }, "Sur mon numéro"),
-        h("option", { value: "autorisee" }, "Sur le numéro de la personne autorisée"));
-      action = [h("label", {}, "Où recevoir l'argent ?", choix),
-        h("button", { type: "button", class: "btn", onclick: (e) => {
-          if (confirm(resume + " Confirmer ?")) faire(e.target, async () => {
-            verifier(await base.rpc("demander_retrait", { p_beneficiaire: choix.value }));
-            await rafraichir();
-          }, "Demande envoyée.");
-        } }, d.complet ? "Demander un retrait" : "Demander un retrait d'urgence")];
-    }
+    const blocage = enCours ? "⏳ Retrait de " + argent(enCours.montant) + " demandé. L'admin va le traiter." :
+      D.p.statut !== "actif" ? "Ton compte doit être validé par l'admin." :
+      versementEnAttente() ? "Attends la vérification de ton dernier versement." :
+      d.montant <= 0 ? "Il faut au moins " + (d.gardees + 1) + " cases payées." : null;
     return [entete("Retrait d'argent"),
       carte(h("h3", { class: "centre" }, "Conditions de retrait"), h("div", { class: "deux" },
         h("div", {}, "Compte Normal", h("b", {}, "31 cases"), h("small", { class: "doux" }, "Urgence : 3 cases gardées")),
@@ -499,7 +544,28 @@ const ECRANS = {
         h("div", { class: "barre" }, h("i", { style: "width:" + Math.min(100, D.payes / JOURS * 100) + "%" })),
         h("p", { class: "centre" }, "Montant disponible : " + argent(d.montant)),
         d.montant > 0 && h("p", { class: "centre doux" }, "L'auteur garde " + d.gardees + " case(s), soit " + argent(d.gardees * montant) + ".")),
-      action];
+      blocage ? carte(h("p", {}, blocage))
+        : [carte(h("div", { class: "coche ok" }, h("i", {}, "✓"), d.complet ? "Éligible pour retirer" : "Éligible au retrait d'urgence")),
+           btn("Vérifier", () => aller("retirer"))]];
+  },
+
+  retirer: () => {
+    const d = droits();
+    if (retraitEnCours() || D.p.statut !== "actif" || versementEnAttente() || d.montant <= 0) return ECRANS.retrait();
+    const resume = "Tu recevras " + argent(d.montant) + ". L'auteur garde " + d.gardees + " case(s).";
+    const choix = h("select", {}, h("option", { value: "cotisant" }, "Mon numéro : " + D.p.telephone),
+      h("option", { value: "autorisee" }, "Numéro de la personne autorisée"));
+    return [entete(d.complet ? "Retirer" : "Retrait d'urgence"),
+      h("label", {}, "Numéro de destination", choix),
+      h("label", {}, "Montant", h("input", { readonly: true, value: argent(d.montant) })),
+      carte(h("p", {}, resume), h("p", { class: "doux" }, "Avant de payer, l'admin compare les photos du cotisant et de la personne autorisée. La vérification faciale automatique arrive bientôt.")),
+      h("button", { type: "button", class: "btn", onclick: (e) => {
+        if (confirm(resume + " Confirmer ?")) faire(e.target, async () => {
+          verifier(await base.rpc("demander_retrait", { p_beneficiaire: choix.value }));
+          await charger();
+          aller("retrait");
+        }, "Demande envoyée.");
+      } }, d.complet ? "Retirer" : "Demander un retrait d'urgence")];
   },
 
   historique: () => {
@@ -521,12 +587,14 @@ const ECRANS = {
 
   profil: () => [
     entete("Mon Profil", h("button", { class: "rond", type: "button", "aria-label": "Paramètres", onclick: () => aller("parametres") }, ico("roue"))),
+    h("div", { class: "couverture" }),
     h("div", { class: "centre" }, avatar(true), h("h3", {}, D.p.prenom + " " + D.p.nom), h("p", { class: "doux" }, D.p.email),
       D.p.compte_premium && h("p", {}, "✅ Vérifié")),
     ligne("couronne", "Compte Premium", (D.p.compte_premium ? "Actif" : "Non activé") + " · statut du compte : " + D.p.statut.replace("_", " "), () => aller("premium"), { puce: "or" }),
     ligne("profil", "Mes informations", null, () => aller("informations")),
     ligne("carnet", "Mon dossier", "Photo et lettre d'engagement", () => aller("dossier")),
     ligne("cadenas", "Paramètres de sécurité", "Changer mon mot de passe", () => aller("securite")),
+    ligne("lune", "Thème de la page", null),
     ligne("aide", "Assistance & Support", null)],
 
   informations: () => [entete("Mes informations"),
@@ -550,19 +618,32 @@ const ECRANS = {
     ligne("cloche", "Notifications", null),
     ligne("info", "À propos de Thesyra", "Épargner aujourd'hui, bâtir demain", () => dire("THESYRA : épargne numérique avec un carnet de 31 jours.")),
     D.admin && ligne("cadenas", "Espace admin", "Valider les membres, Caisse, retraits", () => aller("admin"), { classe: "choisi", puce: "or" }),
+    ligne("photo", "Autorisation appareil photo", "Ton téléphone la demande quand tu prends une photo", () => dire("La demande apparaît quand tu choisis une photo.")),
+    ligne("maison", "Localisation", null),
     ligne("sortie", "Déconnexion", null, async () => { await base.auth.signOut(); location.reload(); }, { classe: "rouge", puce: "rouge", fin: h("span") })],
 
-  dossier: () => {
-    const blocPhoto = carte(h("h3", {}, "1. Ta photo"),
-      D.photo ? h("div", { class: "centre" }, avatar(true), h("p", { class: "doux" }, "Photo enregistrée."))
+  dossier: () => [entete("Mon dossier"),
+    ligne("photo", "Ma photo", D.photo ? "Enregistrée" : "À ajouter", () => aller("photo")),
+    ligne("carnet", "Lettre d'engagement", D.engagement ? "Signée" : "À signer", () => aller("engagement")),
+    ligne("info", "Règlement", reglementLu() ? "Accepté" : "À lire", () => aller("reglement"))],
+
+  photo: () => {
+    const suite = () => aller(!D.engagement ? "engagement" : !reglementLu() ? "reglement" : "tableau");
+    const faite = () => h("div", { class: "centre" }, avatar(true), h("p", { class: "doux" }, "Photo enregistrée."), btn("Entrer", suite));
+    return [entete("Ma photo"), h("p", { class: "etape" }, "Inscription, étape 2"),
+      carte(D.photo ? faite()
         : formulaire(async (f, form) => {
             const petite = await reduire(f.get("image"));
             verifier(await base.storage.from("photos").upload(D.id + "/photo", petite, { contentType: "image/jpeg" }));
             D.photo = URL.createObjectURL(petite);
-            form.replaceWith(h("div", { class: "centre" }, avatar(true), h("p", { class: "doux" }, "Photo enregistrée.")));
+            form.replaceWith(faite());
           }, "Photo enregistrée.",
-            champ("Prends ou choisis une photo de ton visage", { name: "image", type: "file", accept: "image/*", required: true }),
-            envoyerBtn("Envoyer ma photo")));
+            champ("Choisis une photo de ton visage", { name: "image", type: "file", accept: "image/*", required: true }),
+            envoyerBtn("Envoyer ma photo"))),
+      !D.photo && h("button", { type: "button", class: "lien", onclick: suite }, "Plus tard")];
+  },
+
+  engagement: () => {
     const e = D.engagement;
     let lettre;
     if (e) {
@@ -596,25 +677,111 @@ const ECRANS = {
       lettre.oninput = () => { apercu.textContent = texteLettre(lettre); };
       apercu.textContent = texteLettre(lettre);
     }
-    return [entete("Mon dossier"), blocPhoto, carte(h("h3", {}, "2. Lettre d'engagement d'épargne"), lettre)];
+    return [entete("Engagement"), h("p", { class: "etape" }, "Inscription, étape 3"),
+      carte(h("h3", {}, "Lettre d'engagement d'épargne"), lettre),
+      e ? btn("Suivant", () => aller(reglementLu() ? "tableau" : "reglement"))
+        : h("button", { type: "button", class: "lien", onclick: () => aller("tableau") }, "Plus tard")];
   },
 
+  reglement: () => {
+    const case_ = h("input", { type: "checkbox" });
+    case_.checked = reglementLu();
+    return [entete("Règlement"), h("p", { class: "etape" }, "Inscription, étape 4"),
+      carte(h("ol", {}, [
+        "Le carnet compte 31 jours, avec un montant fixe par jour.",
+        "Un jour manqué doit être payé le lendemain pour avancer.",
+        "Le dépôt est sans frais.",
+        "Compte normal : retrait quand les 31 cases sont payées.",
+        "Compte Premium (vérifié) : retrait dès la 16e case, ou à la 31e, au choix.",
+        "À ce retrait, la dernière case payée revient à l'auteur.",
+        "Retrait d'urgence : l'auteur garde 3 cases (normal) ou 2 cases (Premium)."
+      ].map(t => h("li", { style: "margin-bottom:8px" }, t))),
+      h("label", { class: "accord" }, case_, h("span", {}, "Bien respecter le règlement."))),
+      btn("Bienvenue", () => {
+        if (!case_.checked) return dire("Coche d'abord la case.");
+        try { localStorage.setItem(cle(), "oui"); } catch {}
+        aller("tableau");
+      })];
+  },
+
+  releve: () => {
+    const payes = D.actuels.filter(v => v.statut === "approuve");
+    const maintenant = new Date();
+    return [entete("Tableau de bord"),
+      h("p", {}, "Mois : " + maintenant.toLocaleDateString("fr-FR", { month: "long" }) + " · Année : " + maintenant.getFullYear()),
+      h("table", {}, h("thead", {}, h("tr", {}, ["N°","Jour et date","Montant","Heure"].map(t => h("th", {}, t)))),
+        h("tbody", {}, Array.from({ length: JOURS }, (_, i) => {
+          const v = payes[i], d = v && new Date(v.cree_le);
+          return h("tr", {}, h("td", {}, String(i + 1).padStart(2, "0")),
+            h("td", {}, d ? d.toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" }) : ""),
+            h("td", {}, v ? argent(v.montant) : ""),
+            h("td", {}, d ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : ""));
+        }))),
+      h("h3", { class: "centre", style: "margin-top:12px" }, "Total : " + argent(payes.reduce((t, v) => t + v.montant, 0)))];
+  },
+
+  notifications: () => {
+    const liste = [
+      ...D.versements.map(v => ({ d: v.traite_le || v.cree_le, t: { en_attente: "Versement en cours de vérification", approuve: "Versement approuvé", rejete: "Versement rejeté" }[v.statut], x: argent(v.montant) + " · " + v.reference })),
+      ...D.retraits.map(r => ({ d: r.traite_le || r.cree_le, t: { en_attente: "Demande de retrait envoyée", paye: "Retrait payé", annule: "Retrait annulé" }[r.statut], x: argent(r.montant) }))
+    ].sort((a, b) => String(b.d).localeCompare(String(a.d)));
+    return [entete("Notifications"),
+      liste.map(n => ligneInfo("cloche", n.t, n.x + " · " + quand(n.d))),
+      D.p.statut === "actif" && ligneInfo("profil", "Compte validé", "Tu peux verser ta cotisation."),
+      ligneInfo("couronne", "Bienvenue " + D.p.prenom + " !", "Ton compte THESYRA est créé.")];
+  },
+
+  actualites: () => [entete("Actualités"),
+    h("div", { class: "centre" }, h("p", { class: "or" }, ico("photo")), h("h3", {}, "Bientôt"),
+      h("p", { class: "doux" }, "Les images et les vidéos publiées apparaîtront ici."))],
+
+  menu: () => [entete("Menu"),
+    ligne("info", "À propos du projet", null, () => aller("apropos")),
+    ligne("horloge", "Historique", null, () => aller("historique")),
+    ligne("roue", "Paramètres", null, () => aller("parametres")),
+    ligne("cadenas", "Politique et confidentialité", null, () => aller("confidentialite")),
+    ligne("profil", "Auteur", null, () => aller("auteur"))],
+
+  apropos: () => [entete("À propos"), h("div", { class: "centre" }, h("img", { src: LOGO, alt: "", style: "width:110px" })),
+    carte(h("p", {}, "THESYRA est une plateforme d'épargne numérique : ton carnet de 31 jours, sur ton téléphone."),
+      h("p", { class: "or" }, "Épargner aujourd'hui, bâtir demain."))],
+
+  confidentialite: () => [entete("Confidentialité"),
+    carte(h("p", {}, "THESYRA enregistre : ton nom, ton téléphone, ton Gmail, ton pays, ta photo, ta lettre d'engagement (avec les informations de la personne autorisée) et tes opérations."),
+      h("p", {}, "Ces informations servent à gérer ton épargne. Elles sont visibles par toi et par l'admin."),
+      h("p", {}, "Ne donne ton mot de passe à personne."))],
+
+  auteur: () => [entete("Auteur"), carte(h("p", { class: "centre" }, "THESYRA est un projet de Musart MK."))],
+
   admin: () => {
-    const zone = h("div", {}, h("p", { class: "centre" }, "Patiente..."));
-    remplirAdmin(zone).catch(e => { zone.textContent = "Erreur : " + e.message; });
+    const zone = h("div", {},
+      ligne("portefeuille", "Caisse", "Approuver les paiements", () => aller("caisse"), { puce: "or" }),
+      ligne("haut", "Retraits à payer", null, () => aller("retraits")),
+      ligne("profil", "Membres", "Valider, suspendre, Premium", () => aller("membres")),
+      ligne("tel", "Mes numéros de paiement", "Réception d'argent", () => aller("numeros")));
     return [entete("Espace admin"), zone];
-  }
+  },
+  caisse: () => pageAdmin("Caisse", "caisse"),
+  retraits: () => pageAdmin("Retraits à payer", "retraits"),
+  membres: () => pageAdmin("Membres", "membres"),
+  numeros: () => pageAdmin("Numéros de paiement", "numeros")
 };
+const ligneInfo = (icone, titre, detail) => h("div", { class: "ligne" }, h("span", { class: "puce" }, ico(icone)), h("div", {}, titre, h("small", {}, detail)));
+function pageAdmin(titre, section) {
+  const zone = h("div", {}, h("p", { class: "centre" }, "Patiente..."));
+  remplirAdmin(zone, section).catch(e => { zone.textContent = "Erreur : " + e.message; });
+  return [entete(titre), zone];
+}
 
 /* ---------- espace admin ---------- */
-let ongletAdmin = "caisse";
-async function remplirAdmin(zone) {
-  const [versements, retraits, membres, lettres, numeros] = await Promise.all([
+async function remplirAdmin(zone, section) {
+  const [versements, retraits, membres, lettres, numeros, approuves] = await Promise.all([
     base.from("versements").select("*, profiles(nom,prenom,telephone)").eq("statut", "en_attente").order("cree_le"),
     base.from("retraits").select("*, profiles(nom,prenom)").eq("statut", "en_attente").order("id"),
     base.from("profiles").select("*").order("cree_le", { ascending: false }),
     base.from("engagements").select("*"),
-    base.from("numeros").select("*")
+    base.from("numeros").select("*"),
+    base.from("versements").select("*, profiles(nom,prenom)").eq("statut", "approuve").order("cree_le", { ascending: false })
   ].map(async q => verifier(await q)));
 
   const agir = (bouton, question, action) => {
@@ -632,17 +799,22 @@ async function remplirAdmin(zone) {
           bouton(t, t + " le versement de " + qui + " ? Vérifie d'abord ton SMS mobile money.",
             () => base.rpc("traiter_versement", { p_id: v.id, p_approuve: ok }), c)));
     }) : h("p", { class: "centre doux" }, "Aucun versement à vérifier."),
-    (() => {
-      const choix = h("select", {}, SERVICES.map(s => h("option", {}, s)));
-      const numero = h("input", { type: "tel", required: true, placeholder: "+243 ..." });
-      const montrer = () => { numero.value = (numeros.find(n => n.service === choix.value) || {}).numero || ""; };
-      choix.onchange = montrer; montrer();
-      return carte(h("h3", {}, "Mes numéros de paiement"), formulaire(async () => {
-        verifier(await base.from("numeros").upsert({ service: choix.value, numero: numero.value.trim() }));
-        await rafraichir();
-      }, "Numéro enregistré.", h("label", {}, "Service", choix), h("label", {}, "Numéro", numero), envoyerBtn("Enregistrer le numéro")));
-    })()
+    approuves.length && carte(h("h3", {}, "Paiements approuvés"), h("table", {},
+      h("thead", {}, h("tr", {}, ["Nom","Montant","Type","Date"].map(t => h("th", {}, t)))),
+      h("tbody", {}, approuves.slice(0, 50).map(v => h("tr", {}, [v.profiles.prenom, argent(v.montant), "Épargne",
+        new Date(v.cree_le).toLocaleDateString("fr-FR")].map(t => h("td", {}, t)))))))
   ];
+
+  const mesNumeros = () => {
+    const choix = h("select", {}, SERVICES.map(s => h("option", {}, s)));
+    const numero = h("input", { type: "tel", required: true, placeholder: "+243 ..." });
+    const montrer = () => { numero.value = (numeros.find(n => n.service === choix.value) || {}).numero || ""; };
+    choix.onchange = montrer; montrer();
+    return carte(formulaire(async () => {
+      verifier(await base.from("numeros").upsert({ service: choix.value, numero: numero.value.trim() }));
+      await rafraichir();
+    }, "Numéro enregistré.", h("label", {}, "Service", choix), h("label", {}, "Numéro", numero), envoyerBtn("Enregistrer le numéro")));
+  };
 
   const aPayer = () => retraits.length ? retraits.map(r => {
     const qui = r.profiles.prenom + " " + r.profiles.nom;
@@ -682,18 +854,14 @@ async function remplirAdmin(zone) {
         changer(m.id, { compte_premium: !m.compte_premium }), "contour"));
   })];
 
-  const onglets = [["caisse", "Caisse (" + versements.length + ")", caisse], ["retraits", "Retraits (" + retraits.length + ")", aPayer], ["membres", "Membres", listeMembres]];
-  const montrerOnglet = () => zone.replaceChildren(
-    h("div", { class: "onglets" }, onglets.map(([v, t]) => h("button", { type: "button", class: v === ongletAdmin ? "choisi" : "",
-      onclick: () => { ongletAdmin = v; montrerOnglet(); } }, t))),
-    ...[onglets.find(o => o[0] === ongletAdmin)[2]()].flat(Infinity).filter(Boolean));
-  montrerOnglet();
+  const sections = { caisse, retraits: aPayer, membres: listeMembres, numeros: mesNumeros };
+  zone.replaceChildren(...[sections[section]()].flat(Infinity).filter(Boolean));
 }
 
 /* ---------- démarrage ---------- */
-async function entrer(user) {
+async function entrer(user, page) {
   await charger(user);
-  vue = "tableau";
+  vue = page || prochaineEtape();
   history.replaceState({ vue }, "");
   dire("");
   dessiner();
@@ -701,14 +869,14 @@ async function entrer(user) {
 
 // Revient sur l'application : recharge les nouveautés, sans effacer une saisie en cours
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && D && ["tableau", "carnet", "historique"].includes(vue)) rafraichir().catch(() => {});
+  if (!document.hidden && D && ["tableau", "carnet", "historique", "notifications", "portefeuille", "releve"].includes(vue)) rafraichir().catch(() => {});
 });
 
 (async () => {
   if (!base) { vue = "accueil"; dessiner(); return dire("Connexion internet faible : recharge la page."); }
   try {
     const { data } = await base.auth.getSession();
-    if (data.session) return await entrer(data.session.user);
+    if (data.session) return await entrer(data.session.user, "accueil");
   } catch (e) { dire("Erreur : " + e.message); }
   history.replaceState({ vue: "accueil" }, "");
   dessiner();
