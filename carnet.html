@@ -70,14 +70,15 @@ async function charger() {
   const zone = $("contenu");
   zone.textContent = "";
   dire("");
-  if (admin) await caisse(zone, numeros);
-  carnet(zone, p, miens, numeros);
+  const retraits = verifier(await base.from("retraits").select("*").eq("membre", moi).order("id"));
+  if (admin) { await caisse(zone, numeros); await caisseRetraits(zone); }
+  carnet(zone, p, miens.filter(v => !v.retrait_id), numeros, retraits);
 }
 
-function carnet(zone, p, versements, numeros) {
+function carnet(zone, p, versements, numeros, retraits) {
   const carte = ajouter(zone, "div", undefined, "carte");
   ajouter(carte, "h2", "Mon carnet");
-  const jours = p.compte_premium ? 16 : 31;
+  const jours = 31;
   const montant = p.montant_journalier_cdf;
   const payes = versements.filter(v => v.statut === "approuve").length;
   ajouter(carte, "p", montant + " CDF par jour · " + payes + " case(s) sur " + jours);
@@ -86,8 +87,13 @@ function carnet(zone, p, versements, numeros) {
     ajouter(grille, "div", i <= payes ? "✓" : String(i),
       "case" + (i <= payes ? " pleine" : "") + (i === jours ? " auteur" : ""));
   ajouter(carte, "p", "Total versé : " + payes * montant + " CDF");
-  ajouter(carte, "p", "À te rendre au retrait : " + Math.min(payes, jours - 1) * montant +
-    " CDF (la case " + jours + " revient à l'auteur)");
+  if (p.compte_premium) ajouter(carte, "p", "⭐ Premium : tu peux retirer dès la 16e case, ou attendre la 31e.");
+
+  for (const r of retraits.filter(r => r.statut === "paye"))
+    ajouter(carte, "p", "✅ Retrait payé : " + r.montant + " CDF, réf. " + r.reference);
+  const retraitEnCours = retraits.find(r => r.statut === "en_attente");
+  if (retraitEnCours) return ajouter(carte, "p", "⏳ Retrait de " + retraitEnCours.montant + " CDF demandé. L'admin va le traiter.");
+  if (p.statut === "actif") retrait(carte, p, payes, versements);
 
   const attente = versements.find(v => v.statut === "en_attente");
   const dernier = versements[versements.length - 1];
@@ -113,6 +119,61 @@ function carnet(zone, p, versements, numeros) {
     faire(b, () => base.rpc("declarer_versement", { p_service: service.value, p_reference: ref.value }),
       "Envoyé. L'admin va vérifier.");
   };
+}
+
+function retrait(carte, p, payes, versements) {
+  if (versements.some(v => v.statut === "en_attente")) return;
+  const complet = payes >= (p.compte_premium ? 16 : 31);
+  const gardees = complet ? 1 : (p.compte_premium ? 2 : 3);
+  const montant = (payes - gardees) * p.montant_journalier_cdf;
+  const bloc = ajouter(carte, "details");
+  ajouter(bloc, "summary", complet ? "Demander mon retrait" : "Retrait d'urgence");
+  if (montant <= 0)
+    return ajouter(bloc, "p", "Il faut au moins " + (gardees + 1) + " cases payées.");
+  const resume = "Tu recevras " + montant + " CDF. L'auteur garde " + gardees + " case(s).";
+  ajouter(bloc, "p", resume);
+  const choix = ajouter(bloc, "select");
+  choix.add(new Option("Sur mon numéro", "cotisant"));
+  choix.add(new Option("Sur le numéro de la personne autorisée", "autorisee"));
+  const b = ajouter(bloc, "button", "Demander le retrait");
+  b.type = "button";
+  b.onclick = () => {
+    if (confirm(resume + " Confirmer ?"))
+      faire(b, () => base.rpc("demander_retrait", { p_beneficiaire: choix.value }), "Demande envoyée.");
+  };
+}
+
+async function photo(parent, chemin, legende) {
+  ajouter(parent, "p", legende);
+  const image = ajouter(parent, "img");
+  image.style.width = "50%";
+  const { data } = await base.storage.from("photos").download(chemin);
+  if (data) image.src = URL.createObjectURL(data);
+}
+
+async function caisseRetraits(zone) {
+  const liste = verifier(await base.from("retraits")
+    .select("*, profiles(nom,prenom)").eq("statut", "en_attente").order("id"));
+  const carte = ajouter(zone, "div", undefined, "carte");
+  ajouter(carte, "h2", "Retraits à payer (" + liste.length + ")");
+  for (const r of liste) {
+    const qui = r.profiles.prenom + " " + r.profiles.nom;
+    ajouter(carte, "h3", qui + (r.urgence ? " (urgence)" : ""));
+    ajouter(carte, "p", "Envoyer " + r.montant + " CDF au " + r.telephone +
+      (r.beneficiaire === "autorisee" ? " (personne autorisée)" : " (cotisant)") +
+      ". Cases : " + r.cases + ", gardées : " + r.gardees + ".");
+    photo(ajouter(carte, "div"), r.membre + "/photo", "Cotisant");
+    photo(ajouter(carte, "div"), r.membre + "/autorisee", "Personne autorisée");
+    const ref = ajouter(carte, "input");
+    ref.placeholder = "Référence de ton envoi";
+    for (const [texte, paye, classe] of [["Payé", true], ["Annuler la demande", false, "rouge"]]) {
+      const b = ajouter(carte, "button", texte, classe);
+      b.onclick = () => {
+        if (confirm(texte + " : " + qui + ", " + r.montant + " CDF ?"))
+          faire(b, () => base.rpc("traiter_retrait", { p_id: r.id, p_paye: paye, p_reference: ref.value }), "Fait.");
+      };
+    }
+  }
 }
 
 async function caisse(zone, numeros) {
